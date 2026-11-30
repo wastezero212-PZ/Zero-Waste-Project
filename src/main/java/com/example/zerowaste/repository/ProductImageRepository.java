@@ -1,8 +1,8 @@
 package com.example.zerowaste.repository;
 
+import com.example.zerowaste.model.ProductImage;
 import java.util.List;
 import java.util.Optional;
-import com.example.zerowaste.model.ProductImage;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

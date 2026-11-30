@@ -15,7 +15,6 @@ import java.io.OutputStream;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -48,9 +47,9 @@ public class AttachmentServiceImpl implements AttachmentService {
     @Transactional
     public Attachment uploadProductCoverImage(MultipartFile file, Long productId) {
 
-        Product product = productRepository.findById(productId).orElseThrow(
-                () -> new EntityNotFoundException("Product not found with id: " + productId)
-        );
+        if (productRepository.findById(productId).isEmpty()) {
+            throw new EntityNotFoundException("Product not found with id: " + productId);
+        }
 
         if (productImageRepository.findByProductId(productId).isPresent()) {
             throw new CoverImageExistsException("Cover image already exists for product with id: " + productId);
@@ -61,7 +60,7 @@ public class AttachmentServiceImpl implements AttachmentService {
         ProductImage productImage = new ProductImage();
         productImage.setAttachmentId(saved.getId());
         productImage.setCover(true);
-        productImage.setProductId(product.getId());
+        productImage.setProductId(productId);
         productImageRepository.save(productImage);
 
         return saved;
