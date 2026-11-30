@@ -7,13 +7,16 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.web.multipart.MultipartFile;
 
 public interface AttachmentService {
-    Attachment save(MultipartFile file);
 
-    Page<Attachment> getAllAttachments(Pageable pageable);
+    Attachment uploadProductCoverImage(MultipartFile file, Long productId);
 
-    Attachment getAttachmentById(Long id);
+    Attachment uploadProductImage(MultipartFile file, Long productId);
 
-    void deleteById(Long id);
+    Page<Attachment> getAllProductImagesByProductId(Pageable pageable, Long productId);
+
+    Attachment getCoverImageAttachmentByProductId(Long id);
+
+    void deleteAttachmentById(Long id);
 
     void streamAttachmentFile(Long id, OutputStream outputStream);
 }

@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
-@Tag(name = "Attachment Controller", description = "Endpoints for managing dropbox attachments")
+@Tag(name = "Attachment Controller", description = "Endpoints for managing Dropbox attachments")
 @RestController
 @RequestMapping("/api/attachments")
 @RequiredArgsConstructor
@@ -29,24 +29,31 @@ public class AttachmentController {
 
     private final AttachmentService attachmentService;
 
-    @PostMapping("/upload")
+    @PostMapping("/upload/product/{productId}/cover")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Upload file to Dropbox")
-    public Attachment uploadAttachment(@RequestParam("file") MultipartFile file) {
-        return attachmentService.save(file);
+    @Operation(summary = "Upload product cover image to Dropbox")
+    public Attachment uploadProductCoverImage(@RequestParam("file") MultipartFile file, @PathVariable Long productId) {
+        return attachmentService.uploadProductCoverImage(file, productId);
     }
 
-    @GetMapping
+    @PostMapping("/upload/product/{productId}")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Upload product image to Dropbox")
+    public Attachment uploadProductImage(@RequestParam("file") MultipartFile file, @PathVariable Long productId) {
+        return attachmentService.uploadProductImage(file, productId);
+    }
+
+    @GetMapping("/product/{productId}")
     @ResponseStatus(HttpStatus.OK)
-    @Operation(summary = "Get all files from dropbox paginated")
-    public Page<Attachment> getAllAttachments(Pageable pageable) {
-        return attachmentService.getAllAttachments(pageable);
+    @Operation(summary = "Get all product images from Dropbox paginated (without cover image)")
+    public Page<Attachment> getAllAttachments(Pageable pageable, @PathVariable Long productId) {
+        return attachmentService.getAllProductImagesByProductId(pageable, productId);
     }
 
     @GetMapping("/{id}/view")
     @Operation(summary = "Stream file from Dropbox by attachment id")
     public ResponseEntity<StreamingResponseBody> viewAttachment(@PathVariable Long id) {
-        Attachment attachment = attachmentService.getAttachmentById(id);
+        Attachment attachment = attachmentService.getCoverImageAttachmentByProductId(id);
 
         StreamingResponseBody responseBody = outputStream -> {
             attachmentService.streamAttachmentFile(id, outputStream);
@@ -63,6 +70,6 @@ public class AttachmentController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Delete file from Dropbox")
     public void deleteAttachmentById(@PathVariable Long id) {
-        attachmentService.deleteById(id);
+        attachmentService.deleteAttachmentById(id);
     }
 }
