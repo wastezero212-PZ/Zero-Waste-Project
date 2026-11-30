@@ -20,6 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class EmailServiceImplTest {
 
@@ -31,7 +32,14 @@ class EmailServiceImplTest {
     @BeforeEach
     void setUp() {
         mailSender = mock(JavaMailSender.class);
-        emailService = new EmailServiceImpl(mailSender, true, FROM);
+        emailService = emailService(true);
+    }
+
+    private EmailServiceImpl emailService(boolean enabled) {
+        EmailServiceImpl service = new EmailServiceImpl(mailSender);
+        ReflectionTestUtils.setField(service, "enabled", enabled);
+        ReflectionTestUtils.setField(service, "from", FROM);
+        return service;
     }
 
     @Test
@@ -47,7 +55,7 @@ class EmailServiceImplTest {
 
     @Test
     void sendEmailDoesNothingWhenDisabled() {
-        EmailServiceImpl disabled = new EmailServiceImpl(mailSender, false, FROM);
+        EmailServiceImpl disabled = emailService(false);
 
         disabled.sendEmail("a@test.pl", "Subject", "Body");
 

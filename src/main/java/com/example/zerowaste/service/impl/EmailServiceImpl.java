@@ -2,6 +2,7 @@ package com.example.zerowaste.service.impl;
 
 import com.example.zerowaste.event.OrderCreatedEvent;
 import com.example.zerowaste.service.EmailService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
@@ -11,19 +12,16 @@ import org.springframework.stereotype.Service;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class EmailServiceImpl implements EmailService {
 
     private final JavaMailSender mailSender;
-    private final boolean enabled;
-    private final String from;
 
-    public EmailServiceImpl(JavaMailSender mailSender,
-                            @Value("${app.mail.enabled:false}") boolean enabled,
-                            @Value("${app.mail.from:no-reply@zerowaste.local}") String from) {
-        this.mailSender = mailSender;
-        this.enabled = enabled;
-        this.from = from;
-    }
+    @Value("${app.mail.enabled:false}")
+    private boolean enabled;
+
+    @Value("${app.mail.from:no-reply@zerowaste.local}")
+    private String from;
 
     @Override
     public void sendEmail(String to, String subject, String body) {
