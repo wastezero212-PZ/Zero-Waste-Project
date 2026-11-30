@@ -20,6 +20,11 @@ import lombok.Setter;
 @Setter
 @Table(name = "payments")
 public class Payment {
+    public enum PaymentStatus {
+        PENDING,
+        SUCCESS,
+        FAILED
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

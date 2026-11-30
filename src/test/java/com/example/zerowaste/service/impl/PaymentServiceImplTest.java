@@ -10,9 +10,11 @@ import static org.mockito.Mockito.when;
 
 import com.example.zerowaste.dto.payment.PaymentDto;
 import com.example.zerowaste.exception.EntityNotFoundException;
+import com.example.zerowaste.mapper.PaymentMapper;
+import com.example.zerowaste.mapper.impl.PaymentMapperImpl;
 import com.example.zerowaste.model.Order;
 import com.example.zerowaste.model.Payment;
-import com.example.zerowaste.model.PaymentStatus;
+import com.example.zerowaste.model.Payment.PaymentStatus;
 import com.example.zerowaste.model.User;
 import com.example.zerowaste.repository.OrderRepository;
 import com.example.zerowaste.repository.PaymentRepository;
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -39,6 +42,9 @@ class PaymentServiceImplTest {
 
     @Mock
     private MockPaymentGateway paymentGateway;
+
+    @Spy
+    private PaymentMapper paymentMapper = new PaymentMapperImpl();
 
     @InjectMocks
     private PaymentServiceImpl paymentService;

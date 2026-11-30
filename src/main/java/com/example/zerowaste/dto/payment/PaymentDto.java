@@ -1,6 +1,6 @@
 package com.example.zerowaste.dto.payment;
 
-import com.example.zerowaste.model.PaymentStatus;
+import com.example.zerowaste.model.Payment.PaymentStatus;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import lombok.Getter;

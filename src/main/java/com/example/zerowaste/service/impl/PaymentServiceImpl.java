@@ -1,11 +1,11 @@
-
 package com.example.zerowaste.service.impl;
 
 import com.example.zerowaste.dto.payment.PaymentDto;
 import com.example.zerowaste.exception.EntityNotFoundException;
+import com.example.zerowaste.mapper.PaymentMapper;
 import com.example.zerowaste.model.Order;
 import com.example.zerowaste.model.Payment;
-import com.example.zerowaste.model.PaymentStatus;
+import com.example.zerowaste.model.Payment.PaymentStatus;
 import com.example.zerowaste.repository.OrderRepository;
 import com.example.zerowaste.repository.PaymentRepository;
 import com.example.zerowaste.service.PaymentService;
@@ -23,6 +23,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentRepository paymentRepository;
     private final OrderRepository orderRepository;
     private final MockPaymentGateway paymentGateway;
+    private final PaymentMapper paymentMapper;
 
     @Override
     @Transactional
@@ -46,7 +47,7 @@ public class PaymentServiceImpl implements PaymentService {
 
         payment.setStatus(approved ? PaymentStatus.SUCCESS : PaymentStatus.FAILED);
 
-        return toDto(paymentRepository.save(payment));
+        return paymentMapper.toDto(paymentRepository.save(payment));
     }
 
     @Override
@@ -58,7 +59,7 @@ public class PaymentServiceImpl implements PaymentService {
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Payment not found for order: " + orderId));
 
-        return toDto(payment);
+        return paymentMapper.toDto(payment);
     }
 
     private Order findOrder(Long orderId, String buyerEmail) {
@@ -73,15 +74,5 @@ public class PaymentServiceImpl implements PaymentService {
         }
 
         return order;
-    }
-
-    private PaymentDto toDto(Payment payment) {
-        PaymentDto dto = new PaymentDto();
-        dto.setId(payment.getId());
-        dto.setOrderId(payment.getOrder().getId());
-        dto.setAmount(payment.getAmount());
-        dto.setStatus(payment.getStatus());
-        dto.setCreatedAt(payment.getCreatedAt());
-        return dto;
     }
 }
