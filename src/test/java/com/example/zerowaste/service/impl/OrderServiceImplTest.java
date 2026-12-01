@@ -8,13 +8,17 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.example.zerowaste.dto.order.OrderDto;
+import com.example.zerowaste.dto.order.OrderItemDto;
 import com.example.zerowaste.event.OrderCreatedEvent;
 import com.example.zerowaste.exception.EmptyShoppingCartException;
+import com.example.zerowaste.exception.EntityNotFoundException;
 import com.example.zerowaste.exception.NotEnoughQuantityException;
 import com.example.zerowaste.mapper.OrderMapper;
 import com.example.zerowaste.mapper.impl.OrderMapperImpl;
 import com.example.zerowaste.model.CartItem;
 import com.example.zerowaste.model.Order;
+import com.example.zerowaste.model.OrderItem;
 import com.example.zerowaste.model.Product;
 import com.example.zerowaste.model.ShoppingCart;
 import com.example.zerowaste.model.User;
@@ -39,6 +43,10 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 /**
  * createOrders tests focused on TH2026GR2-86 (order emails) and TC-ORD-01 / TC-ORD-02.
@@ -143,6 +151,217 @@ class OrderServiceImplTest {
 
         verify(orderRepository, never()).save(any());
         verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void shouldRejectGettingOrdersWhenBuyerDoesNotExist() {
+        Long missingUserId = 999L;
+
+        when(userRepository.findById(missingUserId))
+                .thenReturn(Optional.empty());
+
+        EntityNotFoundException exception = assertThrows(
+                EntityNotFoundException.class,
+                () -> orderService.getOrdersByUserId(
+                        missingUserId, Pageable.unpaged())
+        );
+
+        assertEquals(
+                "User not found with id: 999",
+                exception.getMessage()
+        );
+
+        verify(orderRepository, never())
+                .findAllByBuyer(any(), any());
+    }
+
+    @Test
+    void shouldReturnOrdersOfExistingBuyer() {
+        User seller = user(2L, "seller@test.pl", "Jan", "Kowalski");
+
+        Order order = new Order();
+        order.setId(101L);
+        order.setBuyer(buyer);
+        order.setSeller(seller);
+        order.setTotalPrice(new BigDecimal("20.00"));
+
+        Pageable pageable = PageRequest.of(0, 10);
+
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(buyer));
+
+        when(orderRepository.findAllByBuyer(buyer, pageable))
+                .thenReturn(new PageImpl<>(List.of(order), pageable, 1));
+
+        List<OrderDto> orders = orderService
+                .getOrdersByUserId(1L, pageable)
+                .getContent();
+
+        assertEquals(1, orders.size());
+        assertEquals(101L, orders.get(0).getId());
+        assertEquals(2L, orders.get(0).getSellerId());
+        assertEquals(
+                new BigDecimal("20.00"),
+                orders.get(0).getTotalPrice()
+        );
+
+        verify(orderRepository).findAllByBuyer(buyer, pageable);
+    }
+
+    @Test
+    void shouldReturnOrdersOfExistingSeller() {
+        User seller = user(2L, "seller@test.pl", "Jan", "Kowalski");
+
+        Order order = new Order();
+        order.setId(201L);
+        order.setBuyer(buyer);
+        order.setSeller(seller);
+        order.setTotalPrice(new BigDecimal("37.50"));
+
+        Pageable pageable = PageRequest.of(0, 10);
+
+        when(userRepository.findById(2L))
+                .thenReturn(Optional.of(seller));
+
+        when(orderRepository.findAllBySeller(seller, pageable))
+                .thenReturn(new PageImpl<>(List.of(order), pageable, 1));
+
+        Page<OrderDto> result = orderService.getSellerOrders(2L, pageable);
+
+        assertEquals(1, result.getTotalElements());
+        assertEquals(201L, result.getContent().get(0).getId());
+        assertEquals(2L, result.getContent().get(0).getSellerId());
+        assertEquals(
+                new BigDecimal("37.50"),
+                result.getContent().get(0).getTotalPrice()
+        );
+
+        verify(orderRepository).findAllBySeller(seller, pageable);
+    }
+
+    @Test
+    void shouldReturnItemsOfExistingOrder() {
+        Order order = new Order();
+        order.setId(101L);
+
+        OrderItem item = new OrderItem();
+        item.setId(501L);
+        item.setOrder(order);
+        item.setQuantity(2);
+        item.setTotalPrice(new BigDecimal("40.00"));
+
+        Pageable pageable = PageRequest.of(0, 10);
+
+        when(orderRepository.findById(101L))
+                .thenReturn(Optional.of(order));
+
+        when(orderItemRepository.findAllByOrder(order, pageable))
+                .thenReturn(new PageImpl<>(List.of(item), pageable, 1));
+
+        Page<OrderItemDto> result =
+                orderService.getOrderItems(101L, pageable);
+
+        assertEquals(1, result.getTotalElements());
+        assertEquals(501L, result.getContent().get(0).getId());
+        assertEquals(2L, result.getContent().get(0).getQuantity());
+
+        verify(orderRepository).findById(101L);
+        verify(orderItemRepository).findAllByOrder(order, pageable);
+    }
+
+    @Test
+    void shouldRejectGettingItemsWhenOrderDoesNotExist() {
+        Long missingOrderId = 999L;
+        Pageable pageable = Pageable.unpaged();
+
+        when(orderRepository.findById(missingOrderId))
+                .thenReturn(Optional.empty());
+
+        EntityNotFoundException exception = assertThrows(
+                EntityNotFoundException.class,
+                () -> orderService.getOrderItems(
+                        missingOrderId, pageable)
+        );
+
+        assertEquals(
+                "Order not found with id: 999",
+                exception.getMessage()
+        );
+
+        verify(orderRepository).findById(missingOrderId);
+        verify(orderItemRepository, never())
+                .findAllByOrder(any(), any());
+    }
+
+    @Test
+    void shouldRejectCreatingOrdersWhenUserDoesNotExist() {
+        Long missingUserId = 999L;
+
+        when(userRepository.findById(missingUserId))
+                .thenReturn(Optional.empty());
+
+        EntityNotFoundException exception = assertThrows(
+                EntityNotFoundException.class,
+                () -> orderService.createOrders(missingUserId)
+        );
+
+        assertEquals(
+                "User not found with id: 999",
+                exception.getMessage()
+        );
+
+        verify(cartRepository, never()).findByOwner_Id(any());
+        verify(orderRepository, never()).save(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void shouldRejectCreatingOrdersWhenCartDoesNotExist() {
+        Long buyerId = buyer.getId();
+
+        when(userRepository.findById(buyerId))
+                .thenReturn(Optional.of(buyer));
+
+        when(cartRepository.findByOwner_Id(buyerId))
+                .thenReturn(Optional.empty());
+
+        EntityNotFoundException exception = assertThrows(
+                EntityNotFoundException.class,
+                () -> orderService.createOrders(buyerId)
+        );
+
+        assertEquals(
+                "Cart not found for user with id: " + buyerId,
+                exception.getMessage()
+        );
+
+        verify(userRepository).findById(buyerId);
+        verify(cartRepository).findByOwner_Id(buyerId);
+        verify(orderRepository, never()).save(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void shouldRejectGettingSellerOrdersWhenSellerDoesNotExist() {
+        Long missingSellerId = 999L;
+        Pageable pageable = PageRequest.of(0, 10);
+
+        when(userRepository.findById(missingSellerId))
+                .thenReturn(Optional.empty());
+
+        EntityNotFoundException exception = assertThrows(
+                EntityNotFoundException.class,
+                () -> orderService.getSellerOrders(missingSellerId, pageable)
+        );
+
+        assertEquals(
+                "User not found with id: 999",
+                exception.getMessage()
+        );
+
+        verify(userRepository).findById(missingSellerId);
+        verify(orderRepository, never())
+                .findAllBySeller(any(), any());
     }
 
     private void addToCart(Product product, int quantity) {
