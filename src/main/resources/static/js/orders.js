@@ -6,7 +6,7 @@ export async function getMyOrders(page = 0, size = 10) {
 
     if (!token) {
         throw new Error(
-            "Musisz sie zalogowac, aby zobaczyc historie zamowien."
+            "Musisz się zalogować, aby zobaczyć historię zamówień."
         );
     }
 
@@ -27,7 +27,7 @@ export async function getMyOrders(page = 0, size = 10) {
         const message = typeof body?.errors === "string"
             ? body.errors
             : body?.message
-            || `Nie udalo sie pobrac zamowien (HTTP ${response.status}).`;
+            || `Nie udało się pobrać zamówień (HTTP ${response.status}).`;
 
         throw new Error(message);
     }
@@ -40,11 +40,56 @@ const money = new Intl.NumberFormat("pl-PL", {
     currency: "PLN"
 });
 
+function renderSignedOutState(container) {
+    const section = document.createElement("section");
+    section.className = "orders-view orders-guest";
+
+    const heading = document.createElement("h2");
+    heading.textContent = "Moje zamówienia";
+
+    const description = document.createElement("p");
+    description.textContent =
+        "Zaloguj się, aby zobaczyć historię swoich zamówień.";
+
+    const actions = document.createElement("div");
+    actions.className = "orders-guest-actions";
+
+    const signInButton = document.createElement("button");
+    signInButton.type = "button";
+    signInButton.className = "filter-button";
+    signInButton.textContent = "Zaloguj się";
+
+    signInButton.addEventListener("click", () => {
+        const signInLink = document.querySelector(
+            ".site-nav [data-auth-open]"
+        );
+
+        signInLink?.click();
+    });
+
+    const browseLink = document.createElement("a");
+    browseLink.href = "#products";
+    browseLink.className = "secondary-button";
+    browseLink.textContent = "Przeglądaj produkty";
+
+    actions.append(signInButton, browseLink);
+    section.append(heading, description, actions);
+
+    container.replaceChildren(section);
+}
+
 export function mountOrders(container) {
     let active = true;
     let currentPage = 0;
 
     async function render() {
+        if (!active) return;
+
+        if (!getAuthToken()) {
+            renderSignedOutState(container);
+            return;
+        }
+
         const loading = document.createElement("p");
         loading.textContent = "Ładowanie historii zamówień...";
         container.replaceChildren(loading);
