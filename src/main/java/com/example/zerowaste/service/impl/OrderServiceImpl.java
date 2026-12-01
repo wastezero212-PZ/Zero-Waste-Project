@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -43,6 +44,7 @@ public class OrderServiceImpl implements OrderService {
     private final CartItemRepository cartItemRepository;
     private final OrderItemRepository orderItemRepository;
     private final ProductRepository productRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -124,6 +126,8 @@ public class OrderServiceImpl implements OrderService {
         cartItemRepository.deleteAll(cart.getCartItems());
         cart.getCartItems().clear();
 
+        createdOrders.forEach(order -> eventPublisher.publishEvent(orderMapper.toCreatedEvent(order)));
+
         return createdOrders.stream()
                 .map(orderMapper::toDto)
                 .toList();
@@ -158,4 +162,5 @@ public class OrderServiceImpl implements OrderService {
         return orderItemRepository.findAllByOrder(order, pageable)
                 .map(orderMapper::toOrderItemDto);
     }
+
 }

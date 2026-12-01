@@ -3,12 +3,15 @@ package com.example.zerowaste.mapper;
 import com.example.zerowaste.config.MapperConfig;
 import com.example.zerowaste.dto.order.OrderDto;
 import com.example.zerowaste.dto.order.OrderItemDto;
+import com.example.zerowaste.event.OrderCreatedEvent;
 import com.example.zerowaste.model.CartItem;
 import com.example.zerowaste.model.Order;
 import com.example.zerowaste.model.OrderItem;
+import com.example.zerowaste.model.User;
 import java.math.BigDecimal;
 import java.util.List;
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
 @Mapper(config = MapperConfig.class)
 public interface OrderMapper {
@@ -38,4 +41,19 @@ public interface OrderMapper {
     }
 
     OrderItemDto toOrderItemDto(OrderItem orderItem);
+
+    @Mapping(target = "orderId", source = "id")
+    @Mapping(target = "buyerEmail", source = "buyer.email")
+    @Mapping(target = "buyerName", expression = "java(fullName(order.getBuyer()))")
+    @Mapping(target = "sellerEmail", source = "seller.email")
+    @Mapping(target = "sellerName", expression = "java(fullName(order.getSeller()))")
+    @Mapping(target = "items", source = "orderItems")
+    OrderCreatedEvent toCreatedEvent(Order order);
+
+    @Mapping(target = "productTitle", source = "product.title")
+    OrderCreatedEvent.Line toCreatedEventLine(OrderItem orderItem);
+
+    default String fullName(User user) {
+        return user.getFirstName() + " " + user.getLastName();
+    }
 }
