@@ -2,7 +2,6 @@ package com.example.zerowaste.service.impl;
 
 import com.example.zerowaste.dto.order.OrderDto;
 import com.example.zerowaste.dto.order.OrderItemDto;
-import com.example.zerowaste.event.OrderCreatedEvent;
 import com.example.zerowaste.exception.EmptyShoppingCartException;
 import com.example.zerowaste.exception.EntityNotFoundException;
 import com.example.zerowaste.exception.NotEnoughQuantityException;
@@ -127,7 +126,7 @@ public class OrderServiceImpl implements OrderService {
         cartItemRepository.deleteAll(cart.getCartItems());
         cart.getCartItems().clear();
 
-        createdOrders.forEach(order -> eventPublisher.publishEvent(toEvent(order)));
+        createdOrders.forEach(order -> eventPublisher.publishEvent(orderMapper.toCreatedEvent(order)));
 
         return createdOrders.stream()
                 .map(orderMapper::toDto)
@@ -164,26 +163,4 @@ public class OrderServiceImpl implements OrderService {
                 .map(orderMapper::toOrderItemDto);
     }
 
-    private OrderCreatedEvent toEvent(Order order) {
-        List<OrderCreatedEvent.Line> lines = order.getOrderItems().stream()
-                .map(item -> new OrderCreatedEvent.Line(
-                        item.getProduct().getTitle(),
-                        item.getQuantity(),
-                        item.getTotalPrice()))
-                .toList();
-
-        return new OrderCreatedEvent(
-                order.getId(),
-                order.getOrderDate(),
-                order.getBuyer().getEmail(),
-                fullName(order.getBuyer()),
-                order.getSeller().getEmail(),
-                fullName(order.getSeller()),
-                order.getTotalPrice(),
-                lines);
-    }
-
-    private static String fullName(User user) {
-        return user.getFirstName() + " " + user.getLastName();
-    }
 }

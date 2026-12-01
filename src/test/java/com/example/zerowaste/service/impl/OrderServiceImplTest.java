@@ -12,6 +12,7 @@ import com.example.zerowaste.event.OrderCreatedEvent;
 import com.example.zerowaste.exception.EmptyShoppingCartException;
 import com.example.zerowaste.exception.NotEnoughQuantityException;
 import com.example.zerowaste.mapper.OrderMapper;
+import com.example.zerowaste.mapper.impl.OrderMapperImpl;
 import com.example.zerowaste.model.CartItem;
 import com.example.zerowaste.model.Order;
 import com.example.zerowaste.model.Product;
@@ -35,6 +36,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -48,8 +50,8 @@ class OrderServiceImplTest {
     private OrderRepository orderRepository;
     @Mock
     private UserRepository userRepository;
-    @Mock
-    private OrderMapper orderMapper;
+    @Spy
+    private OrderMapper orderMapper = new OrderMapperImpl();
     @Mock
     private ShoppingCartRepository cartRepository;
     @Mock

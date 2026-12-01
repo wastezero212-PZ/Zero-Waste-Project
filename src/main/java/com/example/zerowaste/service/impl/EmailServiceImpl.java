@@ -2,6 +2,7 @@ package com.example.zerowaste.service.impl;
 
 import com.example.zerowaste.event.OrderCreatedEvent;
 import com.example.zerowaste.service.EmailService;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -71,13 +72,11 @@ public class EmailServiceImpl implements EmailService {
     }
 
     private String itemsSection(OrderCreatedEvent event) {
-        StringBuilder sb = new StringBuilder("Produkty:\n");
-        for (OrderCreatedEvent.Line line : event.items()) {
-            sb.append(" - ").append(line.productTitle())
-                    .append(" x").append(line.quantity())
-                    .append(" = ").append(line.totalPrice()).append(" zł\n");
-        }
-        sb.append("Razem: ").append(event.totalPrice()).append(" zł\n");
-        return sb.toString();
+        String lines = event.items().stream()
+                .map(line -> " - " + line.productTitle()
+                        + " x" + line.quantity()
+                        + " = " + line.totalPrice() + " zł\n")
+                .collect(Collectors.joining());
+        return "Produkty:\n" + lines + "Razem: " + event.totalPrice() + " zł\n";
     }
 }
