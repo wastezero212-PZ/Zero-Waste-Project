@@ -4,6 +4,12 @@ import {
     getAuthToken,
     openAuthDialog
 } from "./auth.js";
+import {
+    initCart,
+    loadCart,
+    resetCart,
+    setCurrentUser
+} from "./cart.js";
 
 const contentContainer = document.querySelector("#content-container");
 const siteNav = document.querySelector(".site-nav");
@@ -52,8 +58,13 @@ function renderAccount(user) {
     signOut.textContent = "Sign out";
     signOut.addEventListener("click", () => {
         clearAuthToken();
+        resetCart();
         renderSignedOutNavigation();
-        productView.refresh();
+        if (location.hash === "#cart") {
+            cartView.render();
+        } else {
+            productView.refresh();
+        }
     });
     details.append(heading, email);
     card.append(details, signOut);
@@ -72,34 +83,54 @@ async function loadAccount(token) {
             : `Unable to load your account (${response.status}).`;
         throw new Error(message);
     }
-    renderAccount(await response.json());
+    const user = await response.json();
+    setCurrentUser(user);
+    renderAccount(user);
+    loadCart().catch(() => {});
+}
+
+function promptSignIn() {
+    return new Promise((resolve) => {
+        const { dialog } = openAuthDialog({
+            mode: "both",
+            onAuthenticated: async (token) => {
+                try {
+                    await loadAccount(token);
+                    resolve(token);
+                } catch (error) {
+                    renderMessage(
+                        `${error.message} Your sign-in is saved; you can try again without signing in again.`,
+                        true
+                    );
+                    throw error;
+                }
+            }
+        });
+        dialog.addEventListener("close", () => resolve(getAuthToken()), { once: true });
+    });
 }
 
 function openSignInDialog(event) {
     event.preventDefault();
-    openAuthDialog({
-        mode: "both",
-        onAuthenticated: async (token) => {
-            try {
-                await loadAccount(token);
-            } catch (error) {
-                renderMessage(
-                    `${error.message} Your sign-in is saved; you can try again without signing in again.`,
-                    true
-                );
-                throw error;
-            }
-        }
-    });
+    promptSignIn();
 }
 
 renderSignedOutNavigation();
 const productView = mountProducts(contentContainer);
+const cartView = initCart({
+    container: contentContainer,
+    cartLink: document.querySelector("[data-cart-link]"),
+    signIn: promptSignIn
+});
 
 const existingToken = getAuthToken();
 if (existingToken) {
     loadAccount(existingToken).catch(() => {
         clearAuthToken();
+        resetCart();
         renderSignedOutNavigation();
+        if (location.hash === "#cart") {
+            cartView.render();
+        }
     });
 }
