@@ -1,4 +1,5 @@
 import { mountProducts } from "./products.js";
+import { mountOrders } from "./orders.js";
 import {
     clearAuthToken,
     getAuthToken,
@@ -60,10 +61,13 @@ function renderAccount(user) {
         clearAuthToken();
         resetCart();
         renderSignedOutNavigation();
+
         if (location.hash === "#cart") {
             cartView.render();
+        } else if (location.hash === "#orders") {
+            ordersView?.refresh();
         } else {
-            productView.refresh();
+            productView?.refresh();
         }
     });
     details.append(heading, email);
@@ -87,6 +91,10 @@ async function loadAccount(token) {
     setCurrentUser(user);
     renderAccount(user);
     loadCart().catch(() => {});
+
+    if (location.hash === "#orders") {
+        ordersView?.refresh();
+    }
 }
 
 function promptSignIn() {
@@ -115,13 +123,38 @@ function openSignInDialog(event) {
     promptSignIn();
 }
 
+
 renderSignedOutNavigation();
-const productView = mountProducts(contentContainer);
+
+let productView = null;
+let ordersView = null;
+
 const cartView = initCart({
     container: contentContainer,
     cartLink: document.querySelector("[data-cart-link]"),
     signIn: promptSignIn
 });
+
+function renderRoute() {
+    if (location.hash === "#orders") {
+        productView?.destroy();
+        productView = null;
+
+        if (!ordersView) {
+            ordersView = mountOrders(contentContainer);
+        }
+    } else {
+        ordersView?.destroy();
+        ordersView = null;
+
+        if (location.hash !== "#cart" && !productView) {
+            productView = mountProducts(contentContainer);
+        }
+    }
+}
+
+window.addEventListener("hashchange", renderRoute);
+renderRoute();
 
 const existingToken = getAuthToken();
 if (existingToken) {
