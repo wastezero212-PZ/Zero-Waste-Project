@@ -57,6 +57,23 @@ public class ShoppingCartServiceImpl implements ShoppingCartService {
                 () -> new EntityNotFoundException("Cart not found for user with id: " + userId)
         );
 
+        CartItem existingItem = cart.getCartItems().stream()
+                .filter(cartItem -> Objects.equals(cartItem.getProduct().getId(), product.getId()))
+                .findFirst()
+                .orElse(null);
+
+        if (existingItem != null) {
+            int newQuantity = existingItem.getQuantity() + request.getQuantity();
+            if (product.getQuantity() < newQuantity) {
+                throw new NotEnoughQuantityException("Not enough quantity of product in stock.");
+            }
+            existingItem.setQuantity(newQuantity);
+            existingItem.setTotalPrice(product.getPrice().multiply(new BigDecimal(newQuantity)));
+            cartItemRepository.save(existingItem);
+            recalculateTotalPrice(cart);
+            return cartMapper.toDto(cart);
+        }
+
         BigDecimal totalPrice = product.getPrice().multiply(new BigDecimal(request.getQuantity()));
 
         CartItem item = new CartItem();
@@ -67,6 +84,7 @@ public class ShoppingCartServiceImpl implements ShoppingCartService {
 
         cartItemRepository.save(item);
         cart.getCartItems().add(item);
+        recalculateTotalPrice(cart);
 
         return cartMapper.toDto(cart);
     }
@@ -103,6 +121,7 @@ public class ShoppingCartServiceImpl implements ShoppingCartService {
         item.setTotalPrice(totalPrice);
 
         cartItemRepository.save(item);
+        recalculateTotalPrice(cart);
 
         return cartMapper.toDto(cart);
     }
@@ -124,5 +143,14 @@ public class ShoppingCartServiceImpl implements ShoppingCartService {
 
         cart.getCartItems().remove(item);
         cartItemRepository.delete(item);
+        recalculateTotalPrice(cart);
+    }
+
+    private void recalculateTotalPrice(ShoppingCart cart) {
+        BigDecimal total = cart.getCartItems().stream()
+                .map(CartItem::getTotalPrice)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        cart.setTotalPrice(total);
     }
 }
