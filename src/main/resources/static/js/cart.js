@@ -68,6 +68,42 @@ async function cartRequest(method, path = '', payload) {
     return body;
 }
 
+async function submitOrders() {
+    const token = getAuthToken();
+
+    if (!token) {
+        throw new AuthRequiredError();
+    }
+
+    const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${token}`
+        }
+    });
+
+    const body = await response.json().catch(() => null);
+
+    if (!response.ok) {
+        const message = typeof body?.errors === 'string'
+            ? body.errors
+            : Array.isArray(body?.errors)
+                ? body.errors.join(' ')
+                : body?.message;
+
+        throw new Error(
+            translateError(message)
+            || `Nie udało się złożyć zamówienia (HTTP ${response.status}).`
+        );
+    }
+
+    if (!Array.isArray(body)) {
+        throw new Error('Nieprawidłowa odpowiedź serwera.');
+    }
+
+    return body;
+}
+
 function sortedItems(value) {
     return [...(value?.cartItems || [])].sort((a, b) => Number(a.id) - Number(b.id));
 }
@@ -292,7 +328,13 @@ export function mountCartView(container) {
             <ul class="cart-items">${items.map(cartItemRow).join('')}</ul>
             <div class="cart-summary">
                 <a class="back-link" href="#products">← Kontynuuj zakupy</a>
-                <div class="cart-total"><span>Razem</span><strong data-cart-total>${formatPrice(cartTotal(value))}</strong></div>
+                <div class="cart-total">
+                    <span>Razem</span>
+                    <strong data-cart-total>${formatPrice(cartTotal(value))}</strong>
+                </div>
+                <button type="button" class="filter-button" data-submit-order>
+        Złóż zamówienie
+                </button>
             </div>
         </section>`;
     }
@@ -399,17 +441,55 @@ export function mountCartView(container) {
         }
     }
 
-    container.addEventListener('click', (event) => {
+    container.addEventListener('click', async (event) => {
         if (location.hash !== CART_HASH) return;
-        const row = event.target.closest('.cart-item');
-        if (!row) return;
-        const step = event.target.closest('[data-qty-step]');
-        if (step) {
-            const item = findItem(row);
-            if (item) changeQuantity(row, item.quantity + Number(step.dataset.qtyStep));
+
+        const orderButton = event.target.closest('[data-submit-order]');
+
+        if (orderButton) {
+            if (orderButton.disabled) return;
+
+            orderButton.disabled = true;
+            orderButton.textContent = 'Składanie zamówienia...';
+
+            try {
+                const orders = await submitOrders();
+
+                showToast(
+                    `Zamówienie złożone pomyślnie. Utworzono zamówień: ${orders.length}.`
+                );
+
+                await render();
+            } catch (error) {
+                showToast(
+                    error.message || 'Nie udało się złożyć zamówienia.',
+                    { isError: true }
+                );
+
+                orderButton.disabled = false;
+                orderButton.textContent = 'Złóż zamówienie';
+            }
+
             return;
         }
-        if (event.target.closest('[data-remove-item]')) removeItem(row);
+
+        const row = event.target.closest('.cart-item');
+        if (!row) return;
+
+        const step = event.target.closest('[data-qty-step]');
+
+        if (step) {
+            const item = findItem(row);
+            if (item) changeQuantity(
+                row,
+                item.quantity + Number(step.dataset.qtyStep)
+            );
+            return;
+        }
+
+        if (event.target.closest('[data-remove-item]')) {
+            removeItem(row);
+        }
     });
 
     container.addEventListener('change', (event) => {
