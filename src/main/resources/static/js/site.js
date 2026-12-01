@@ -14,6 +14,25 @@ import {
 
 const contentContainer = document.querySelector("#content-container");
 const siteNav = document.querySelector(".site-nav");
+const themeToggle = document.querySelector(".theme-toggle");
+
+function applyTheme(theme) {
+    const isDark = theme === "dark";
+    document.documentElement.dataset.theme = theme;
+    document.querySelector("#theme-color")?.setAttribute(
+        "content",
+        isDark ? "#172019" : "#f5f7f1"
+    );
+    themeToggle.setAttribute("aria-label", `Switch to ${isDark ? "light" : "dark"} mode`);
+    themeToggle.setAttribute("title", `Switch to ${isDark ? "light" : "dark"} mode`);
+}
+
+applyTheme(document.documentElement.dataset.theme);
+themeToggle.addEventListener("click", () => {
+    let theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    localStorage.setItem("theme", theme);
+    applyTheme(theme);
+});
 
 function renderSignedOutNavigation() {
     const signInLink = document.createElement("a");

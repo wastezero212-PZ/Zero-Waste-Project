@@ -3,8 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#f5f7f1">
+    <meta id="theme-color" name="theme-color" content="#f5f7f1">
     <title>Zero Waste</title>
+    <script>
+        (() => {
+            const saved = localStorage.getItem("theme");
+            const theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            document.documentElement.dataset.theme = theme;
+        })();
+    </script>
     <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
@@ -19,6 +26,7 @@
             <a href="#orders">Moje zamówienia</a>
             <a href="#">About</a>
             <a class="nav-cart" href="#cart" data-cart-link aria-label="Koszyk">Koszyk <span class="cart-count" data-cart-count hidden>0</span></a>
+            <button class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Toggle dark mode"></button>
             <a class="nav-action" href="#sign-in" data-auth-open>Sign in</a>
         </nav>
     </header>
