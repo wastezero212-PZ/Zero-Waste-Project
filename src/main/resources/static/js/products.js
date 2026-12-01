@@ -1,3 +1,4 @@
+import { getCurrentUserId, isCartRoute } from './cart.js';
 /** Product catalogue backed by Spring Data Page endpoints. */
 const API = '/api';
 const PAGE_SIZE = 9;
@@ -6,6 +7,7 @@ const escapeText = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => 
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
 const numberId = (value) => /^[1-9]\d*$/.test(String(value ?? '')) ? String(value) : null;
+const isOwnProduct = (product) => getCurrentUserId() != null && String(product.sellerId) === getCurrentUserId();
 
 async function fetchJson(url, signal) {
     const response = await fetch(url, { signal });
@@ -34,8 +36,28 @@ function productCard(product) {
             <div class="product-card-footer"><strong>${formatPrice(product.price)}</strong>
                 ${id ? `<a class="product-link" href="#product/${id}">Zobacz szczegóły →</a>` : ''}
             </div>
+            ${id ? addToCartButton(product, id) : ''}
         </div>
     </article>`;
+}
+
+function addToCartButton(product, id) {
+    if (isOwnProduct(product)) return '<p class="product-cart-note">To Twój produkt</p>';
+    if (Number(product.quantity) < 1) return '<button class="add-to-cart-button" type="button" disabled>Niedostępny</button>';
+    return `<button class="add-to-cart-button" type="button" data-add-to-cart="${id}">Dodaj do koszyka</button>`;
+}
+
+function addToCartForm(product) {
+    const id = numberId(product.id);
+    const stock = Number(product.quantity);
+    if (!id) return '';
+    if (isOwnProduct(product)) return '<p class="product-cart-note">To Twój produkt — nie możesz dodać go do koszyka.</p>';
+    if (!(stock > 0)) return '<p class="product-cart-note">Produkt jest obecnie niedostępny.</p>';
+    return `<form class="add-to-cart-form" data-add-to-cart-form="${id}">
+        <label>Ilość<input name="quantity" type="number" min="1" max="${stock}" step="1" value="1" inputmode="numeric" required></label>
+        <button class="filter-button" type="submit">Dodaj do koszyka</button>
+        <span class="product-stock">Dostępne: ${stock} szt.</span>
+    </form>`;
 }
 
 function parseRoute() {
@@ -69,6 +91,7 @@ export function mountProducts(container) {
         controller = new AbortController();
         const signal = controller.signal;
         const currentRequest = ++requestNumber;
+        if (isCartRoute()) return; // #cart is rendered by cart.js
         const route = parseRoute();
         container.innerHTML = '<p class="catalogue-status" role="status">Ładowanie produktów…</p>';
         try {
@@ -100,6 +123,7 @@ export function mountProducts(container) {
                         <div><p class="eyebrow">Produkt #${escapeText(product.id)}</p>
                             <h2>${escapeText(product.title || 'Produkt bez nazwy')}</h2>
                             <p class="detail-price">${formatPrice(product.price)}</p>
+                            ${addToCartForm(product)}
                             <h3>Opis</h3><p class="detail-description">${escapeText(product.description || 'Brak opisu produktu.')}</p>
                             <h3>Kategorie</h3><div class="product-tags">${categoryNames.length ? categoryNames.map(({id, name}) => `<a href="${catalogueHash({ category: numberId(id) })}">${escapeText(name)}</a>`).join('') : '<span>Brak kategorii</span>'}</div>
                             <h3>Sprzedawca</h3><a class="seller-link" href="${catalogueHash({ seller: numberId(product.sellerId) })}">${escapeText(sellerName)} → Zobacz produkty</a>

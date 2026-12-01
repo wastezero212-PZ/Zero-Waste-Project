@@ -10,8 +10,10 @@ public class CartItemResponseDto {
 
     private Long id;
     private Long productId;
+    private String productTitle;
     private BigDecimal productPrice;
     private Integer quantity;
+    private Integer availableQuantity;
     private BigDecimal totalPrice;
     private Long sellerId;
 }
