@@ -40,7 +40,15 @@ public interface OrderMapper {
         return item;
     }
 
-    OrderItemDto toOrderItemDto(OrderItem orderItem);
+    default OrderItemDto toOrderItemDto(OrderItem orderItem) {
+        OrderItemDto dto = new OrderItemDto();
+        dto.setId(orderItem.getId());
+        dto.setProductId(orderItem.getProduct().getId());
+        dto.setQuantity((long) orderItem.getQuantity());
+        dto.setPriceTotal(orderItem.getTotalPrice());
+        dto.setSellerId(orderItem.getProduct().getSeller().getId());
+        return dto;
+    }
 
     @Mapping(target = "orderId", source = "id")
     @Mapping(target = "buyerEmail", source = "buyer.email")
