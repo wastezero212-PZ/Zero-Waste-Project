@@ -1,6 +1,6 @@
 databaseChangeLog:
   - changeSet:
-      id: 1795202572002-1
+      id: 1796195635810-1
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -25,10 +25,10 @@ databaseChangeLog:
                   type: VARCHAR(255)
               - column:
                   name: upload_date
-                  type: TIMESTAMP(6)
+                  type: DATETIME(6)
             tableName: attachments
   - changeSet:
-      id: 1795202572002-2
+      id: 1796195635810-2
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -64,7 +64,7 @@ databaseChangeLog:
                   type: DECIMAL
             tableName: cart_items
   - changeSet:
-      id: 1795202572002-3
+      id: 1796195635810-3
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -100,7 +100,7 @@ databaseChangeLog:
                   type: DECIMAL
             tableName: order_items
   - changeSet:
-      id: 1795202572002-4
+      id: 1796195635810-4
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -138,10 +138,46 @@ databaseChangeLog:
                   constraints:
                     nullable: false
                   name: order_date
-                  type: TIMESTAMP(6)
+                  type: DATETIME(6)
             tableName: orders
   - changeSet:
-      id: 1795202572002-5
+      id: 1796195635810-5
+      author: aleksanderkozlowski
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - createTable:
+            columns:
+              - column:
+                  autoIncrement: true
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_payments
+                  name: id
+                  type: BIGINT
+              - column:
+                  constraints:
+                    nullable: false
+                  name: order_id
+                  type: BIGINT
+              - column:
+                  constraints:
+                    nullable: false
+                  name: amount
+                  type: DECIMAL
+              - column:
+                  constraints:
+                    nullable: false
+                  name: status
+                  type: VARCHAR(255)
+              - column:
+                  constraints:
+                    nullable: false
+                  name: created_at
+                  type: DATETIME(6)
+            tableName: payments
+  - changeSet:
+      id: 1796195635810-6
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -170,7 +206,7 @@ databaseChangeLog:
                   type: BOOLEAN
             tableName: product_categories
   - changeSet:
-      id: 1795202572002-6
+      id: 1796195635810-7
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -192,7 +228,38 @@ databaseChangeLog:
                   type: BIGINT
             tableName: product_category_mapping
   - changeSet:
-      id: 1795202572002-7
+      id: 1796195635810-8
+      author: aleksanderkozlowski
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - createTable:
+            columns:
+              - column:
+                  autoIncrement: true
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_product_images
+                  name: id
+                  type: BIGINT
+              - column:
+                  constraints:
+                    nullable: false
+                  name: product_id
+                  type: BIGINT
+              - column:
+                  constraints:
+                    nullable: false
+                  name: attachment_id
+                  type: BIGINT
+              - column:
+                  constraints:
+                    nullable: false
+                  name: is_cover
+                  type: BOOLEAN
+            tableName: product_images
+  - changeSet:
+      id: 1796195635810-9
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -236,7 +303,7 @@ databaseChangeLog:
                   type: BIGINT
             tableName: products
   - changeSet:
-      id: 1795202572002-8
+      id: 1796195635810-10
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -257,7 +324,7 @@ databaseChangeLog:
                   type: VARCHAR(255)
             tableName: roles
   - changeSet:
-      id: 1795202572002-9
+      id: 1796195635810-11
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -283,7 +350,7 @@ databaseChangeLog:
                   type: DECIMAL
             tableName: shopping_carts
   - changeSet:
-      id: 1795202572002-10
+      id: 1796195635810-12
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -305,7 +372,7 @@ databaseChangeLog:
                   type: BIGINT
             tableName: user_roles
   - changeSet:
-      id: 1795202572002-11
+      id: 1796195635810-13
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -346,7 +413,16 @@ databaseChangeLog:
                   type: BOOLEAN
             tableName: users
   - changeSet:
-      id: 1795202572002-12
+      id: 1796195635810-14
+      author: aleksanderkozlowski
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - addUniqueConstraint:
+            columnNames: order_id
+            constraintName: uc_payments_order
+            tableName: payments
+  - changeSet:
+      id: 1796195635810-15
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -355,7 +431,7 @@ databaseChangeLog:
             constraintName: uc_roles_name
             tableName: roles
   - changeSet:
-      id: 1795202572002-13
+      id: 1796195635810-16
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -364,7 +440,7 @@ databaseChangeLog:
             constraintName: uc_shopping_carts_user
             tableName: shopping_carts
   - changeSet:
-      id: 1795202572002-14
+      id: 1796195635810-17
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -373,7 +449,7 @@ databaseChangeLog:
             constraintName: uc_users_email
             tableName: users
   - changeSet:
-      id: 1795202572002-15
+      id: 1796195635810-18
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -384,7 +460,7 @@ databaseChangeLog:
             referencedColumnNames: id
             referencedTableName: products
   - changeSet:
-      id: 1795202572002-16
+      id: 1796195635810-19
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -395,7 +471,7 @@ databaseChangeLog:
             referencedColumnNames: id
             referencedTableName: shopping_carts
   - changeSet:
-      id: 1795202572002-17
+      id: 1796195635810-20
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -406,7 +482,7 @@ databaseChangeLog:
             referencedColumnNames: id
             referencedTableName: users
   - changeSet:
-      id: 1795202572002-18
+      id: 1796195635810-21
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -417,7 +493,7 @@ databaseChangeLog:
             referencedColumnNames: id
             referencedTableName: users
   - changeSet:
-      id: 1795202572002-19
+      id: 1796195635810-22
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -428,7 +504,7 @@ databaseChangeLog:
             referencedColumnNames: id
             referencedTableName: orders
   - changeSet:
-      id: 1795202572002-20
+      id: 1796195635810-23
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -439,7 +515,18 @@ databaseChangeLog:
             referencedColumnNames: id
             referencedTableName: products
   - changeSet:
-      id: 1795202572002-21
+      id: 1796195635810-24
+      author: aleksanderkozlowski
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - addForeignKeyConstraint:
+            baseColumnNames: order_id
+            baseTableName: payments
+            constraintName: FK_PAYMENTS_ON_ORDER
+            referencedColumnNames: id
+            referencedTableName: orders
+  - changeSet:
+      id: 1796195635810-25
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -450,7 +537,7 @@ databaseChangeLog:
             referencedColumnNames: id
             referencedTableName: users
   - changeSet:
-      id: 1795202572002-22
+      id: 1796195635810-26
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -461,7 +548,7 @@ databaseChangeLog:
             referencedColumnNames: id
             referencedTableName: users
   - changeSet:
-      id: 1795202572002-23
+      id: 1796195635810-27
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -472,7 +559,7 @@ databaseChangeLog:
             referencedColumnNames: id
             referencedTableName: products
   - changeSet:
-      id: 1795202572002-24
+      id: 1796195635810-28
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -483,7 +570,7 @@ databaseChangeLog:
             referencedColumnNames: id
             referencedTableName: product_categories
   - changeSet:
-      id: 1795202572002-25
+      id: 1796195635810-29
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
@@ -494,7 +581,7 @@ databaseChangeLog:
             referencedColumnNames: id
             referencedTableName: roles
   - changeSet:
-      id: 1795202572002-26
+      id: 1796195635810-30
       author: aleksanderkozlowski
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:

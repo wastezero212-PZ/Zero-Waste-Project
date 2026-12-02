@@ -1,6 +1,7 @@
 package com.example.zerowaste.controller.testcontroller;
 
 import com.example.zerowaste.dto.category.ProductCategoryRequestDto;
+import com.example.zerowaste.dto.product.ProductDto;
 import com.example.zerowaste.dto.product.ProductRequestDto;
 import com.example.zerowaste.dto.user.UserRegistrationRequestDto;
 import com.example.zerowaste.exception.EntityNotFoundException;

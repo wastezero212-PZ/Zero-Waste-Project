@@ -3,6 +3,7 @@ package com.example.zerowaste.service.impl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -15,7 +16,6 @@ import com.example.zerowaste.exception.EmptyShoppingCartException;
 import com.example.zerowaste.exception.EntityNotFoundException;
 import com.example.zerowaste.exception.NotEnoughQuantityException;
 import com.example.zerowaste.mapper.OrderMapper;
-import com.example.zerowaste.mapper.impl.OrderMapperImpl;
 import com.example.zerowaste.model.CartItem;
 import com.example.zerowaste.model.Order;
 import com.example.zerowaste.model.OrderItem;
@@ -40,7 +40,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -58,8 +57,8 @@ class OrderServiceImplTest {
     private OrderRepository orderRepository;
     @Mock
     private UserRepository userRepository;
-    @Spy
-    private OrderMapper orderMapper = new OrderMapperImpl();
+    @Mock
+    private OrderMapper orderMapper;
     @Mock
     private ShoppingCartRepository cartRepository;
     @Mock
@@ -104,6 +103,25 @@ class OrderServiceImplTest {
         });
         when(productRepository.findById(10L)).thenReturn(Optional.of(chair));
         when(productRepository.findById(11L)).thenReturn(Optional.of(lamp));
+        when(orderMapper.toCreatedEvent(any(Order.class))).thenAnswer(inv -> {
+            Order order = inv.getArgument(0);
+            List<OrderCreatedEvent.Line> lines = order.getOrderItems().stream()
+                    .map(item -> new OrderCreatedEvent.Line(
+                            item.getProduct().getTitle(),
+                            item.getQuantity(),
+                            item.getTotalPrice()))
+                    .toList();
+            return new OrderCreatedEvent(
+                    order.getId(),
+                    order.getOrderDate(),
+                    order.getBuyer().getEmail(),
+                    order.getBuyer().getFirstName() + " " + order.getBuyer().getLastName(),
+                    order.getSeller().getEmail(),
+                    order.getSeller().getFirstName() + " " + order.getSeller().getLastName(),
+                    order.getTotalPrice(),
+                    lines
+            );
+        });
 
         orderService.createOrders(1L);
 
@@ -193,6 +211,8 @@ class OrderServiceImplTest {
         when(orderRepository.findAllByBuyer(buyer, pageable))
                 .thenReturn(new PageImpl<>(List.of(order), pageable, 1));
 
+        stubOrderToDto();
+
         List<OrderDto> orders = orderService
                 .getOrdersByUserId(1L, pageable)
                 .getContent();
@@ -226,6 +246,8 @@ class OrderServiceImplTest {
         when(orderRepository.findAllBySeller(seller, pageable))
                 .thenReturn(new PageImpl<>(List.of(order), pageable, 1));
 
+        stubOrderToDto();
+
         Page<OrderDto> result = orderService.getSellerOrders(2L, pageable);
 
         assertEquals(1, result.getTotalElements());
@@ -257,6 +279,21 @@ class OrderServiceImplTest {
 
         when(orderItemRepository.findAllByOrder(order, pageable))
                 .thenReturn(new PageImpl<>(List.of(item), pageable, 1));
+
+        when(orderMapper.toOrderItemDto(any(OrderItem.class))).thenAnswer(inv -> {
+            OrderItem source = inv.getArgument(0);
+            OrderItemDto dto = new OrderItemDto();
+            dto.setId(source.getId());
+            dto.setQuantity((long) source.getQuantity());
+            dto.setPriceTotal(source.getTotalPrice());
+            if (source.getProduct() != null) {
+                dto.setProductId(source.getProduct().getId());
+                if (source.getProduct().getSeller() != null) {
+                    dto.setSellerId(source.getProduct().getSeller().getId());
+                }
+            }
+            return dto;
+        });
 
         Page<OrderItemDto> result =
                 orderService.getOrderItems(101L, pageable);
@@ -362,6 +399,18 @@ class OrderServiceImplTest {
         verify(userRepository).findById(missingSellerId);
         verify(orderRepository, never())
                 .findAllBySeller(any(), any());
+    }
+
+    private void stubOrderToDto() {
+        lenient().when(orderMapper.toDto(any(Order.class))).thenAnswer(inv -> {
+            Order order = inv.getArgument(0);
+            OrderDto dto = new OrderDto();
+            dto.setId(order.getId());
+            dto.setSellerId(order.getSeller() != null ? order.getSeller().getId() : null);
+            dto.setTotalPrice(order.getTotalPrice());
+            dto.setOrderDate(order.getOrderDate());
+            return dto;
+        });
     }
 
     private void addToCart(Product product, int quantity) {
