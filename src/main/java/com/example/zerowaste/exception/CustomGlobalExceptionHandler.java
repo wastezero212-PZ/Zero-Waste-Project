@@ -21,6 +21,15 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @ControllerAdvice
 public class CustomGlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
+    @ExceptionHandler(CoverImageExistsException.class)
+    public ResponseEntity<Object> handleNCoverImageExistsException(CoverImageExistsException ex) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("timestamp", LocalDateTime.now());
+        body.put("status", HttpStatus.BAD_REQUEST.value());
+        body.put("errors", ex.getMessage());
+        return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
+    }
+
     @ExceptionHandler(NotEnoughQuantityException.class)
     public ResponseEntity<Object> handleNotEnoughQuantityException(NotEnoughQuantityException ex) {
         Map<String, Object> body = new LinkedHashMap<>();
