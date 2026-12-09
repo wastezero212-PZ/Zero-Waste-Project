@@ -1,5 +1,5 @@
+
 import { getAuthToken } from "./auth.js";
-import { getOrderPayment, payForOrder } from "./payments.js";
 
 export async function getMyOrders(page = 0, size = 10) {
     const token = getAuthToken();
@@ -39,92 +39,6 @@ const money = new Intl.NumberFormat("pl-PL", {
     style: "currency",
     currency: "PLN"
 });
-
-function addPaymentControls(card, orderId) {
-    const paymentSection = document.createElement("div");
-    paymentSection.className = "order-payment";
-
-    const statusText = document.createElement("p");
-    statusText.className = "order-payment-status";
-    statusText.textContent = "Sprawdzanie statusu płatności...";
-
-    const payButton = document.createElement("button");
-    payButton.type = "button";
-    payButton.className = "filter-button";
-    payButton.textContent = "Zapłać";
-    payButton.hidden = true;
-
-    paymentSection.append(statusText, payButton);
-    card.append(paymentSection);
-
-    function updateStatus(payment) {
-        const status = payment?.status;
-
-        if (status === "SUCCESS") {
-            statusText.textContent = "Status płatności: Opłacone";
-            payButton.hidden = true;
-        } else if (status === "FAILED") {
-            statusText.textContent = "Status płatności: Nieudana";
-            payButton.textContent = "Ponów płatność";
-            payButton.hidden = false;
-        } else if (status === "PENDING") {
-            statusText.textContent = "Status płatności: Oczekująca";
-            payButton.textContent = "Zapłać";
-            payButton.hidden = false;
-        } else {
-            statusText.textContent = "Status płatności: Nieopłacone";
-            payButton.textContent = "Zapłać";
-            payButton.hidden = false;
-        }
-    }
-
-    payButton.addEventListener("click", async () => {
-        if (payButton.disabled) return;
-
-        payButton.disabled = true;
-        payButton.textContent = "Przetwarzanie płatności...";
-        statusText.textContent = "Trwa przetwarzanie płatności testowej...";
-
-        try {
-            const payment = await payForOrder(orderId);
-
-            if (!card.isConnected) return;
-
-            updateStatus(payment);
-        } catch (error) {
-            if (!card.isConnected) return;
-
-            statusText.textContent =
-                error.message || "Nie udało się wykonać płatności.";
-
-            try {
-                const payment = await getOrderPayment(orderId);
-                if (card.isConnected) {
-                    updateStatus(payment);
-                }
-            } catch {
-                payButton.textContent = "Spróbuj ponownie";
-                payButton.hidden = false;
-            }
-        } finally {
-            payButton.disabled = false;
-        }
-    });
-
-    getOrderPayment(orderId)
-        .then((payment) => {
-            if (card.isConnected) {
-                updateStatus(payment);
-            }
-        })
-        .catch((error) => {
-            if (card.isConnected) {
-                statusText.textContent =
-                    `Nie udało się sprawdzić płatności: ${error.message}`;
-                payButton.hidden = true;
-            }
-        });
-}
 
 function renderSignedOutState(container) {
     const section = document.createElement("section");
@@ -244,7 +158,6 @@ export function mountOrders(container) {
                 );
 
                 section.append(card);
-                addPaymentControls(card, order.id);
             }
 
             if (result.totalPages > 1) {
