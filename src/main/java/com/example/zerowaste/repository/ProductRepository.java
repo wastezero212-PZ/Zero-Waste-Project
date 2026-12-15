@@ -37,7 +37,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             WHERE p.is_deleted = false
               AND p.quantity > 0
               AND p.latitude BETWEEN :minLat AND :maxLat
-              AND p.longitude BETWEEN :minLon AND :maxLon
+              AND p.longtitude BETWEEN :minLon AND :maxLon
             """, nativeQuery = true)
     List<Product> findInBoundingBox(
             @Param("minLat") Double minLat,
@@ -52,12 +52,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 p.price AS price,
                 p.quantity AS quantity,
                 p.latitude AS latitude,
-                p.longitude AS longitude,
-                ST_Distance_Sphere(POINT(:lon, :lat), POINT(p.longitude, p.latitude)) AS distanceMeters
+                p.longtitude AS longitude,
+                ST_Distance_Sphere(POINT(:lon, :lat), POINT(p.longtitude, p.latitude)) AS distanceMeters
             FROM products p
             WHERE p.is_deleted = false
               AND p.quantity > 0
-              AND ST_Distance_Sphere(POINT(:lon, :lat), POINT(p.longitude, p.latitude)) <= :radiusMeters
+              AND ST_Distance_Sphere(POINT(:lon, :lat), POINT(p.longtitude, p.latitude)) <= :radiusMeters
             ORDER BY distanceMeters ASC
             """, nativeQuery = true)
     List<NearbyProductProjection> findNearby(
