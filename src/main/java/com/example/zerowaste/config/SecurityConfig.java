@@ -34,6 +34,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**", "/api/categories", "/api/categories/**").permitAll()
                         .requestMatchers(
+                                "/api/attachments/**",
                                 "/h2-console/**",
                                 "/api/auth/registration",
                                 "/api/auth/login",

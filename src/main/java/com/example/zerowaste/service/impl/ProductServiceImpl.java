@@ -1,6 +1,7 @@
 package com.example.zerowaste.service.impl;
 
 import com.example.zerowaste.dto.product.ProductDto;
+import com.example.zerowaste.dto.product.ProductMapPinDto;
 import com.example.zerowaste.dto.product.ProductRequestDto;
 import com.example.zerowaste.exception.EntityNotFoundException;
 import com.example.zerowaste.mapper.ProductMapper;
@@ -13,6 +14,7 @@ import com.example.zerowaste.repository.ProductRepository;
 import com.example.zerowaste.repository.UserRepository;
 import com.example.zerowaste.service.ProductService;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -88,6 +90,23 @@ public class ProductServiceImpl implements ProductService {
         Product product = findProduct(id);
         checkOwner(product, sellerEmail);
         productRepository.delete(product);
+    }
+
+    @Override
+    public List<ProductMapPinDto> findInMapBounds(
+            Double minLat, Double maxLat, Double minLon, Double maxLon) {
+        return productRepository.findInBoundingBox(minLat, maxLat, minLon, maxLon)
+                .stream()
+                .map(productMapper::toMapPinDto)
+                .toList();
+    }
+
+    @Override
+    public List<ProductMapPinDto> findNearby(Double lat, Double lon, Double radiusMeters) {
+        return productRepository.findNearby(lat, lon, radiusMeters)
+                .stream()
+                .map(productMapper::toMapPinDto)
+                .toList();
     }
 
     private Product findProduct(Long id) {

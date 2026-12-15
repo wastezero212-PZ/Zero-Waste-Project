@@ -1,12 +1,14 @@
 package com.example.zerowaste.controller;
 
 import com.example.zerowaste.dto.product.ProductDto;
+import com.example.zerowaste.dto.product.ProductMapPinDto;
 import com.example.zerowaste.dto.product.ProductRequestDto;
 import com.example.zerowaste.model.User;
 import com.example.zerowaste.service.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -98,5 +101,26 @@ public class ProductController {
             @PathVariable Long id,
             @AuthenticationPrincipal User user) {
         productService.deleteById(id, user.getEmail());
+    }
+
+    @GetMapping("/map")
+    @ResponseStatus(HttpStatus.OK)
+    @Operation(summary = "Get product pins inside map bounds")
+    public List<ProductMapPinDto> getProductsInMapBounds(
+            @RequestParam Double minLat,
+            @RequestParam Double maxLat,
+            @RequestParam Double minLon,
+            @RequestParam Double maxLon) {
+        return productService.findInMapBounds(minLat, maxLat, minLon, maxLon);
+    }
+
+    @GetMapping("/nearby")
+    @ResponseStatus(HttpStatus.OK)
+    @Operation(summary = "Get products near user location")
+    public List<ProductMapPinDto> getNearbyProducts(
+            @RequestParam Double lat,
+            @RequestParam Double lon,
+            @RequestParam(defaultValue = "3000") Double radiusMeters) {
+        return productService.findNearby(lat, lon, radiusMeters);
     }
 }
