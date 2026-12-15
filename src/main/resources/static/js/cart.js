@@ -1,5 +1,6 @@
 /** Shopping cart — TH2026GR2-63 (dodawanie), 64 (przeglądanie), 65 (zmiana ilości), 66 (usuwanie). */
 import { clearAuthToken, getAuthToken } from './auth.js';
+import { payForOrder } from './payments.js';
 
 const CART_API = '/api/cart';
 const CART_HASH = '#cart';
@@ -298,6 +299,11 @@ function cartItemRow(item) {
 /** TH2026GR2-64: cart page rendered under #cart. */
 export function mountCartView(container) {
     let renderNumber = 0;
+    let checkoutProcessing = false;
+    let checkoutOrders = null;
+    let checkoutOwnerToken = null;
+    let paymentChoice = 'card';
+    let paymentWasRetried = false;
 
     function renderSignedOut() {
         container.innerHTML = `<section class="cart" aria-labelledby="cart-heading">
@@ -335,17 +341,217 @@ export function mountCartView(container) {
                     <span>Razem</span>
                     <strong data-cart-total>${formatPrice(cartTotal(value))}</strong>
                 </div>
-                <button type="button" class="filter-button" data-submit-order>
-        Złóż zamówienie
-                </button>
+                <button type="button" class="filter-button" data-open-checkout>Przejdź do płatności</button>
             </div>
         </section>`;
     }
 
+    /** Checkout appears before POST /api/orders; no card fields are sent to any API. */
+    function renderCheckout(value) {
+        const items = sortedItems(value);
+        if (!items.length) {
+            renderCart(value);
+            return;
+        }
+        container.innerHTML = `<section class="cart checkout-view" aria-labelledby="checkout-heading">
+            <div class="catalogue-heading">
+                <div>
+                    <p class="checkout-eyebrow">Krok 2 z 2 · Zamówienie</p>
+                    <h2 id="checkout-heading">Finalizacja zamówienia</h2>
+                </div>
+                <span class="catalogue-count">${itemCount(value)} ${productsLabel(itemCount(value))}</span>
+            </div>
+            <div class="checkout-layout">
+                <form class="checkout-form" data-checkout-form autocomplete="off">
+                    <fieldset class="checkout-methods">
+                        <legend>Wybierz sposób płatności</legend>
+                        <label class="checkout-option">
+                            <input type="radio" name="paymentMethod" value="card" ${paymentChoice === 'card' ? 'checked' : ''}>
+                            <span><strong>Karta testowa</strong><small>Natychmiastowa symulacja płatności</small></span>
+                        </label>
+                        <label class="checkout-option">
+                            <input type="radio" name="paymentMethod" value="later" ${paymentChoice === 'later' ? 'checked' : ''}>
+                            <span><strong>Zapłacę później</strong><small>Złóż zamówienie bez uruchamiania płatności</small></span>
+                        </label>
+                    </fieldset>
+                    <div class="checkout-card-fields" data-card-fields ${paymentChoice !== 'card' ? 'hidden' : ''}>
+                        <h3>Dane karty testowej</h3>
+                        <p class="checkout-notice">Wyłącznie symulacja. Użyj podanych fikcyjnych danych. Nigdy nie wpisuj prawdziwego numeru karty ani CVV. Dane z formularza nie są przesyłane ani zapisywane.</p>
+                        <label>Numer karty testowej
+                            <input name="cardNumber" type="text" inputmode="numeric" autocomplete="off"
+                                placeholder="4242 4242 4242 4242" maxlength="19" required
+                                pattern="4242[ ]?4242[ ]?4242[ ]?4242" title="Wpisz testowy numer 4242 4242 4242 4242">
+                        </label>
+                        <div class="checkout-card-row">
+                            <label>Ważna do (test)
+                                <input name="expiry" type="text" inputmode="numeric" autocomplete="off"
+                                    placeholder="12/30" maxlength="5" required pattern="12/30" title="Wpisz testową datę 12/30">
+                            </label>
+                            <label>CVV (test)
+                                <input name="cvv" type="text" inputmode="numeric" autocomplete="off"
+                                    placeholder="123" maxlength="3" required pattern="123" title="Wpisz testowy kod 123">
+                            </label>
+                        </div>
+                        <p class="checkout-test-values">Dane do demonstracji: <strong>4242 4242 4242 4242</strong> · <strong>12/30</strong> · <strong>123</strong></p>
+                    </div>
+                    <p class="checkout-error" data-checkout-error role="alert" hidden></p>
+                    <div class="checkout-actions">
+                        <button type="button" class="checkout-secondary-button" data-checkout-back>← Wróć do koszyka</button>
+                        <button type="submit" class="filter-button" data-checkout-confirm>${paymentChoice === 'card' ? 'Zamów i zapłać testowo' : 'Potwierdź zamówienie'}</button>
+                    </div>
+                    <p class="checkout-footnote">Utworzenie zamówienia zmniejsza stan magazynowy i opróżnia koszyk. Płatność testowa jest osobnym krokiem.</p>
+                </form>
+                <aside class="checkout-summary" aria-label="Podsumowanie koszyka">
+                    <h3>Twoje zamówienie</h3>
+                    <ul>${items.map(item => `<li><span>${escapeText(item.productTitle || `Produkt #${item.productId}`)} <small>× ${Number(item.quantity) || 1}</small></span><strong>${formatPrice(item.totalPrice)}</strong></li>`).join('')}</ul>
+                    <div class="checkout-summary-total"><span>Łącznie</span><strong>${formatPrice(cartTotal(value))}</strong></div>
+                </aside>
+            </div>
+        </section>`;
+        updateMethodFields(container.querySelector('[data-checkout-form]'));
+        container.querySelector('input[name="paymentMethod"]:checked')?.focus();
+    }
+
+    function updateMethodFields(form) {
+        const isCard = form.elements.paymentMethod.value === 'card';
+        const fields = form.querySelector('[data-card-fields]');
+        fields.hidden = !isCard;
+        fields.querySelectorAll('input').forEach(input => { input.disabled = !isCard; });
+        form.querySelector('[data-checkout-confirm]').textContent = isCard
+            ? 'Zamów i zapłać testowo' : 'Potwierdź zamówienie';
+    }
+
+    function showCheckoutError(form, message) {
+        const error = form.querySelector('[data-checkout-error]');
+        error.textContent = message;
+        error.hidden = false;
+    }
+
+    const paymentDescriptions = {
+        SUCCESS: ['Opłacono testowo', 'success'],
+        FAILED: ['Płatność testowa odrzucona', 'error'],
+        ERROR: ['Nie udało się potwierdzić płatności', 'error'],
+        PENDING: ['Trwa sprawdzanie płatności…', 'pending'],
+        LATER: ['Nieopłacone — płatność później', 'pending']
+    };
+
+    function renderCheckoutResult() {
+        if (!checkoutOrders || location.hash !== CART_HASH || getAuthToken() !== checkoutOwnerToken) return;
+        const paid = checkoutOrders.filter(order => order.status === 'SUCCESS').length;
+        const complete = checkoutOrders.every(order => !order.processing);
+        const allPaid = checkoutOrders.every(order => order.status === 'SUCCESS');
+        container.innerHTML = `<section class="cart checkout-result" aria-labelledby="checkout-result-heading">
+            <p class="checkout-eyebrow">Podsumowanie zakupu</p>
+            <h2 id="checkout-result-heading">${allPaid ? (checkoutOrders.length === 1 ? 'Zamówienie opłacone' : 'Zamówienia opłacone') : (checkoutOrders.length === 1 ? 'Zamówienie zostało utworzone' : 'Zamówienia zostały utworzone')}</h2>
+            <p class="checkout-result-intro">${paymentWasRetried ? 'Zaktualizowano status płatności dla istniejącego zamówienia.' : `Utworzono ${checkoutOrders.length} ${checkoutOrders.length === 1 ? 'zamówienie' : 'zamówień'}.`} ${allPaid ? 'Wszystkie płatności testowe zakończyły się powodzeniem.' : 'Sprawdź status każdej płatności poniżej.'}</p>
+            <ul class="checkout-result-list">${checkoutOrders.map(order => {
+                const [label, kind] = paymentDescriptions[order.status] || paymentDescriptions.ERROR;
+                return `<li>
+                    <div><strong>Zamówienie #${escapeText(order.id)}</strong><small>${formatPrice(order.totalPrice)}</small></div>
+                    <div class="checkout-result-payment"><span class="checkout-payment-status" data-status="${kind}">${label}</span>
+                    ${order.error ? `<p class="checkout-error-inline">${escapeText(order.error)}</p>` : ''}
+                    ${['ERROR','FAILED','LATER'].includes(order.status) && !checkoutProcessing ? `<button type="button" class="checkout-secondary-button" data-retry-payment="${escapeText(order.id)}">Zapłać testowo / ponów</button>` : ''}
+                    </div>
+                </li>`;
+            }).join('')}</ul>
+            ${!complete ? '<p class="checkout-notice" role="status">Przetwarzanie płatności testowych…</p>' : ''}
+            ${paid && paid !== checkoutOrders.length ? `<p class="checkout-footnote">Opłacono ${paid} z ${checkoutOrders.length} zamówień. Ponowienie dotyczy tylko nieopłaconego zamówienia.</p>` : ''}
+            <div class="checkout-actions">
+                <a class="filter-button checkout-link-button" href="#orders">Moje zamówienia</a>
+                <button type="button" class="checkout-secondary-button" data-checkout-done ${checkoutProcessing ? 'disabled' : ''}>Wróć do koszyka</button>
+            </div>
+        </section>`;
+    }
+
+    async function processPayment(order) {
+        if (checkoutOwnerToken !== getAuthToken()) return;
+        order.processing = true;
+        order.status = 'PENDING';
+        order.error = '';
+        renderCheckoutResult();
+        try {
+            const result = await payForOrder(order.id);
+            order.status = result.status;
+            if (result.status !== 'SUCCESS') {
+                order.error = 'Symulator odrzucił płatność. Możesz ponowić próbę później.';
+            }
+        } catch (error) {
+            order.status = 'ERROR';
+            order.error = error.message || 'Błąd komunikacji z serwerem płatności.';
+        } finally {
+            order.processing = false;
+            renderCheckoutResult();
+        }
+    }
+
+    async function confirmCheckout(form) {
+        if (checkoutProcessing || checkoutOrders) return;
+        const method = form.elements.paymentMethod.value;
+        if (method === 'card') {
+            // Fixed demo values only. They are never put in a request body or browser storage.
+            const digits = form.elements.cardNumber.value.replace(/\s/g, '');
+            if (digits !== '4242424242424242'
+                || form.elements.expiry.value !== '12/30'
+                || form.elements.cvv.value !== '123') {
+                showCheckoutError(form, 'Użyj wyłącznie przykładowych danych karty podanych w formularzu.');
+                return;
+            }
+        }
+        checkoutProcessing = true;
+        form.querySelectorAll('button, input').forEach(control => { control.disabled = true; });
+        form.querySelector('[data-checkout-confirm]').textContent = 'Tworzenie zamówienia…';
+        try {
+            const orders = await submitOrders();
+            if (!orders.length || orders.some(order => !numberId(order.id))) {
+                throw new Error('Serwer zwrócił nieprawidłową listę zamówień.');
+            }
+            checkoutOwnerToken = getAuthToken();
+            paymentWasRetried = false;
+            checkoutOrders = orders.map(order => ({
+                id: order.id,
+                totalPrice: order.totalPrice,
+                status: method === 'later' ? 'LATER' : 'PENDING',
+                processing: method === 'card',
+                error: ''
+            }));
+            // Orders consumed the cart on the server; update the navigation badge now.
+            setCart(null);
+            // Clear card fields from the DOM before interacting with the payment API.
+            form.reset();
+            renderCheckoutResult();
+            if (method === 'card') {
+                for (const order of checkoutOrders) await processPayment(order);
+            }
+            // Don't re-create orders on payment failure: retry via /api/payments/{id}/pay.
+        } catch (error) {
+            if (!checkoutOrders) {
+                showCheckoutError(form, `${error.message || 'Nie udało się utworzyć zamówienia.'} Sprawdź historię zakupów przed ponowieniem.`);
+                form.querySelectorAll('button, input').forEach(control => { control.disabled = false; });
+                updateMethodFields(form);
+            }
+        } finally {
+            checkoutProcessing = false;
+            if (checkoutOrders) renderCheckoutResult();
+            else {
+                const button = form.querySelector('[data-checkout-confirm]');
+                if (button) button.textContent = method === 'card' ? 'Zamów i zapłać testowo' : 'Potwierdź zamówienie';
+            }
+        }
+    }
+
     async function render() {
         const current = ++renderNumber;
+        if (!getAuthToken() || (checkoutOrders && checkoutOwnerToken !== getAuthToken())) {
+            checkoutOrders = null;
+            checkoutOwnerToken = null;
+            checkoutProcessing = false;
+        }
         if (!getAuthToken()) {
             renderSignedOut();
+            return;
+        }
+        if (checkoutOrders) {
+            renderCheckoutResult();
             return;
         }
         container.innerHTML = '<p class="catalogue-status" role="status">Ładowanie koszyka…</p>';
@@ -446,32 +652,34 @@ export function mountCartView(container) {
     container.addEventListener('click', async (event) => {
         if (location.hash !== CART_HASH) return;
 
-        const orderButton = event.target.closest('[data-submit-order]');
+        if (event.target.closest('[data-open-checkout]')) {
+            if (checkoutProcessing || checkoutOrders) return;
+            renderCheckout(cart);
+            return;
+        }
 
-        if (orderButton) {
-            if (orderButton.disabled) return;
+        if (event.target.closest('[data-checkout-back]')) {
+            if (!checkoutProcessing && !checkoutOrders) renderCart(cart);
+            return;
+        }
 
-            orderButton.disabled = true;
-            orderButton.textContent = 'Składanie zamówienia...';
+        if (event.target.closest('[data-checkout-done]')) {
+            if (checkoutProcessing) return;
+            checkoutOrders = null;
+            paymentWasRetried = false;
+            await render();
+            return;
+        }
 
-            try {
-                const orders = await submitOrders();
-
-                showToast(
-                    `Zamówienie złożone pomyślnie. Utworzono zamówień: ${orders.length}.`
-                );
-
-                await render();
-            } catch (error) {
-                showToast(
-                    error.message || 'Nie udało się złożyć zamówienia.',
-                    { isError: true }
-                );
-
-                orderButton.disabled = false;
-                orderButton.textContent = 'Złóż zamówienie';
+        const retryButton = event.target.closest('[data-retry-payment]');
+        if (retryButton && !checkoutProcessing && checkoutOrders) {
+            const order = checkoutOrders.find(item => String(item.id) === retryButton.dataset.retryPayment);
+            if (order && order.status !== 'SUCCESS') {
+                paymentWasRetried = true;
+                checkoutProcessing = true;
+                try { await processPayment(order); }
+                finally { checkoutProcessing = false; renderCheckoutResult(); }
             }
-
             return;
         }
 
@@ -494,8 +702,22 @@ export function mountCartView(container) {
         }
     });
 
+    container.addEventListener('submit', (event) => {
+        const form = event.target.closest('[data-checkout-form]');
+        if (!form || location.hash !== CART_HASH) return;
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+        confirmCheckout(form);
+    });
+
     container.addEventListener('change', (event) => {
-        if (location.hash !== CART_HASH || !event.target.matches('.cart-qty-input')) return;
+        if (location.hash !== CART_HASH) return;
+        if (event.target.matches('[data-checkout-form] input[name="paymentMethod"]')) {
+            paymentChoice = event.target.value;
+            updateMethodFields(event.target.form);
+            return;
+        }
+        if (!event.target.matches('.cart-qty-input')) return;
         const raw = event.target.value.trim();
         changeQuantity(event.target.closest('.cart-item'), /^\d+$/.test(raw) ? Number(raw) : NaN);
     });
