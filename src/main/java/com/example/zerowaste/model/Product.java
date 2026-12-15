@@ -47,6 +47,12 @@ public class Product {
     @JoinColumn(name = "seller_id", nullable = false)
     private User seller;
 
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longtitude")
+    private Double longitude;
+
     @ManyToMany
     @JoinTable(
             name = "product_category_mapping",
