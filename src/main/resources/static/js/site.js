@@ -1,5 +1,6 @@
 import { mountProducts } from "./products.js";
 import { mountOrders } from "./orders.js";
+import { isSellRoute, mountSell } from "./sell.js";
 import {
     clearAuthToken,
     getAuthToken,
@@ -85,12 +86,15 @@ function renderAccount(user) {
             cartView.render();
         } else if (location.hash === "#orders") {
             ordersView?.refresh();
+        } else if (isSellRoute()) {
+            sellView?.refresh();
         } else {
             productView?.refresh();
         }
     });
     details.append(heading, email);
     card.append(details, signOut);
+    contentContainer.querySelector(".account-card")?.remove();
     contentContainer.prepend(card);
     renderSignedInNavigation(user);
 }
@@ -108,6 +112,7 @@ async function loadAccount(token) {
     }
     const user = await response.json();
     setCurrentUser(user);
+    sellView?.refresh();
     renderAccount(user);
     loadCart().catch(() => {});
 
@@ -147,6 +152,7 @@ renderSignedOutNavigation();
 
 let productView = null;
 let ordersView = null;
+let sellView = null;
 
 const cartView = initCart({
     container: contentContainer,
@@ -155,7 +161,21 @@ const cartView = initCart({
 });
 
 function renderRoute() {
-    if (location.hash === "#orders") {
+    if (!isSellRoute()) {
+        sellView?.destroy();
+        sellView = null;
+    }
+
+    if (isSellRoute()) {
+        productView?.destroy();
+        productView = null;
+        ordersView?.destroy();
+        ordersView = null;
+
+        if (!sellView) {
+            sellView = mountSell(contentContainer, { signIn: promptSignIn });
+        }
+    } else if (location.hash === "#orders") {
         productView?.destroy();
         productView = null;
 
@@ -184,5 +204,6 @@ if (existingToken) {
         if (location.hash === "#cart") {
             cartView.render();
         }
+        sellView?.refresh();
     });
 }

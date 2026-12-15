@@ -700,3 +700,25 @@ h1 {
     .cart-remove { grid-area:remove; }
     .cart-toast { right:16px; bottom:16px; left:16px; max-width:none; }
 }
+
+/* New product form — TH2026GR2-111 */
+.sell { padding:34px; }
+.sell-form { display:grid; gap:20px; max-width:640px; }
+.sell-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.sell-field { display:grid; align-content:start; gap:7px; font-size:.88rem; font-weight:650; }
+.sell-field input, .sell-field textarea { width:100%; min-height:43px; padding:9px 12px; border:1px solid var(--color-line); border-radius:9px; background:var(--color-white); color:var(--color-ink); font:inherit; font-weight:400; }
+.sell-field textarea { resize:vertical; }
+.sell-field input:focus, .sell-field textarea:focus { border-color:var(--color-green); outline:3px solid rgb(49 93 70 / 15%); }
+.sell-location { display:grid; justify-items:start; gap:9px; }
+.sell-location .sell-field { width:100%; }
+.sell-hint { margin:0; color:var(--color-muted); font-size:.84rem; }
+.sell-categories { margin:0; padding:14px 18px 18px; border:1px solid var(--color-line); border-radius:12px; color:var(--color-muted); font-size:.9rem; }
+.sell-categories legend { padding:0 6px; color:var(--color-ink); font-size:.88rem; font-weight:650; }
+.sell-categories > div { display:flex; flex-wrap:wrap; gap:12px 22px; }
+.sell-categories label { display:inline-flex; align-items:center; gap:8px; color:var(--color-ink); cursor:pointer; }
+.sell-categories input { width:17px; height:17px; margin:0; accent-color:var(--color-green); }
+.sell-error { margin:0; color:#a13d32; font-size:.9rem; }
+.sell-actions { display:flex; align-items:center; gap:10px; }
+.sell-actions .filter-button:disabled { cursor:wait; opacity:.7; }
+@media (max-width: 700px) { .site-header { flex-wrap:wrap; gap:12px; padding-block:14px; } .site-nav { flex-wrap:wrap; } }
+@media (max-width: 600px) { .sell { padding:20px; } .sell-row { grid-template-columns:1fr; } }
