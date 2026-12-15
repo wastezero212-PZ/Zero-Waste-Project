@@ -9,6 +9,8 @@ const escapeText = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => 
 })[char]);
 const numberId = (value) => /^[1-9]\d*$/.test(String(value ?? '')) ? String(value) : null;
 
+const productName = (item) => item.productTitle || 'Produkt bez nazwy';
+
 const ERROR_TRANSLATIONS = {
     'Not enough quantity of product in stock.': 'Brak wystarczającej ilości produktu w magazynie.',
     'Cannot add your own product to cart.': 'Nie możesz dodać do koszyka własnego produktu.'
@@ -269,7 +271,7 @@ export function bindAddToCart(root) {
 
 function cartItemRow(item) {
     const productId = numberId(item.productId);
-    const title = escapeText(item.productTitle || `Produkt #${item.productId ?? '?'}`);
+    const title = escapeText(productName(item));
     const quantity = Number(item.quantity) || 1;
     const max = Number.isInteger(item.availableQuantity) && item.availableQuantity > 0 ? item.availableQuantity : null;
     const overStock = max != null && quantity > max;
@@ -280,6 +282,7 @@ function cartItemRow(item) {
             <p class="cart-item-unit">${formatPrice(item.productPrice)} / szt.</p>
             ${max != null ? `<p class="cart-item-stock">Dostępne: ${max} szt.</p>` : ''}
             ${overStock ? '<p class="cart-item-error" role="alert">W magazynie jest mniej sztuk niż w koszyku. Zmniejsz ilość.</p>' : ''}
+            ${productId ? `<a class="product-link" href="#product/${productId}" aria-label="Zobacz produkt: ${title}">Zobacz produkt →</a>` : ''}
             <p class="cart-item-error" data-item-error role="alert" hidden></p>
         </div>
         <div class="cart-qty" role="group" aria-label="Ilość: ${title}">
@@ -421,8 +424,7 @@ export function mountCartView(container) {
         try {
             const value = await removeCartItem(item);
             renderCart(value);
-            const name = item.productTitle || `Produkt #${item.productId}`;
-            showToast(`Usunięto „${name}” z koszyka.`, {
+            showToast(`Usunięto „${productName(item)}” z koszyka.`, {
                 actionLabel: 'Cofnij',
                 onAction: async () => {
                     try {

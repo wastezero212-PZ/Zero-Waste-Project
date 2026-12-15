@@ -24,7 +24,6 @@ public class ProductRequestDto {
 
     private String description;
 
-    @NotBlank
     @Min(1)
     private int quantity;
 

@@ -2,6 +2,7 @@ import { getCurrentUserId, isCartRoute } from './cart.js';
 /** Product catalogue backed by Spring Data Page endpoints. */
 const API = '/api';
 const PAGE_SIZE = 9;
+const SEARCH_BATCH_SIZE = 200;
 const money = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' });
 const escapeText = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -16,6 +17,30 @@ async function fetchJson(url, signal) {
         throw new Error(`Nie udało się pobrać danych (HTTP ${response.status}).`);
     }
     return response.json();
+}
+
+/** Lower-cases and strips Polish diacritics, so "zolta" also finds "Żółta". */
+function normalizeText(value) {
+    return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/ł/g, 'l').replace(/\s+/g, ' ').trim();
+}
+
+/** The API has no search by title, so every page is loaded and filtered here. */
+async function searchByName(endpoint, name, page, signal) {
+    const products = [];
+    let totalPages = 1;
+    for (let batch = 0; batch < totalPages; batch++) {
+        const result = await fetchJson(`${API}/${endpoint}?page=${batch}&size=${SEARCH_BATCH_SIZE}&sort=id,desc`, signal);
+        products.push(...(result.content || []));
+        totalPages = result.totalPages || 0;
+    }
+    const phrase = normalizeText(name);
+    const matches = products.filter((product) => normalizeText(product.title).includes(phrase));
+    return {
+        content: matches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE),
+        totalElements: matches.length,
+        totalPages: Math.ceil(matches.length / PAGE_SIZE)
+    };
 }
 
 function formatPrice(value) {
@@ -61,7 +86,7 @@ function addToCartForm(product) {
 }
 
 function parseRoute() {
-    const hash = decodeURIComponent(location.hash.slice(1));
+    const hash = location.hash.slice(1); // URLSearchParams decodes the values
     const detail = /^product\/(\d+)$/.exec(hash);
     if (detail) return { type: 'detail', id: numberId(detail[1]) };
     const params = new URLSearchParams(hash.startsWith('products?') ? hash.slice(9) : '');
@@ -69,14 +94,16 @@ function parseRoute() {
         type: 'list',
         category: numberId(params.get('category')),
         seller: numberId(params.get('seller')),
+        name: (params.get('name') || '').trim(),
         page: Math.max(0, Math.min(10000, Number.parseInt(params.get('page'), 10) || 0))
     };
 }
 
-function catalogueHash({ category, seller, page = 0 }) {
+function catalogueHash({ category, seller, name, page = 0 }) {
     const params = new URLSearchParams();
     if (category) params.set('category', category);
     if (seller) params.set('seller', seller);
+    if (name) params.set('name', name);
     if (page) params.set('page', String(page));
     return `#products${params.size ? `?${params}` : ''}`;
 }
@@ -136,8 +163,10 @@ export function mountProducts(container) {
                 .then((page) => { categoriesCache = page.content || []; return categoriesCache; });
             // Existing API offers separate category and seller endpoints, not their intersection.
             const endpoint = route.category ? `products/category/${route.category}` : route.seller ? `products/user/${route.seller}` : 'products';
-            const url = `${API}/${endpoint}?page=${route.page}&size=${PAGE_SIZE}&sort=id,desc`;
-            const [page, categoriesResult] = await Promise.allSettled([fetchJson(url, signal), categoriesPromise]);
+            const productsPromise = route.name
+                ? searchByName(endpoint, route.name, route.page, signal)
+                : fetchJson(`${API}/${endpoint}?page=${route.page}&size=${PAGE_SIZE}&sort=id,desc`, signal);
+            const [page, categoriesResult] = await Promise.allSettled([productsPromise, categoriesPromise]);
             if (page.status === 'rejected') throw page.reason;
             const categories = categoriesResult.status === 'fulfilled' ? categoriesResult.value : [];
             if (currentRequest !== requestNumber) return;
@@ -148,12 +177,12 @@ export function mountProducts(container) {
                     <span class="catalogue-count">${page.value.totalElements ?? items.length} produktów</span></div>
                 <form class="catalogue-filters" id="catalogue-filters">
                     <label>Kategoria<select name="category"><option value="">Wszystkie kategorie</option>${categories.map((category) => `<option value="${escapeText(category.id)}" ${String(category.id) === route.category ? 'selected' : ''}>${escapeText(category.name)}</option>`).join('')}</select></label>
-                    <label>ID sprzedawcy<input name="seller" type="number" min="1" step="1" inputmode="numeric" placeholder="Wszyscy sprzedawcy" value="${route.seller || ''}"></label>
+                    <label>Nazwa produktu<input name="name" type="search" maxlength="255" autocomplete="off" placeholder="Wpisz nazwę produktu" value="${escapeText(route.name)}"></label>
                     <button class="filter-button" type="submit">Filtruj</button>
                     <a class="reset-link" href="#products">Wyczyść</a>
                 </form>
                 ${categoriesResult.status === 'rejected' ? '<p class="filter-notice">Nie udało się załadować listy kategorii.</p>' : ''}
-                ${route.category && route.seller ? '<p class="filter-notice">Backend nie obsługuje jednoczesnego filtrowania według kategorii i sprzedawcy. Wyświetlono wyniki kategorii; wybierz tylko jeden filtr.</p>' : ''}
+                ${route.seller && !route.category ? '<p class="filter-notice">Wyświetlasz produkty wybranego sprzedawcy.</p>' : ''}
                 ${shown.length ? `<div class="products-grid">${shown.map(productCard).join('')}</div>` : '<p class="catalogue-empty">Brak produktów spełniających podane kryteria.</p>'}
                 <nav class="catalogue-pages" aria-label="Paginacja produktów">
                     ${route.page > 0 ? `<a class="text-button" href="${catalogueHash({ ...route, page: route.page - 1 })}">← Poprzednia</a>` : '<span></span>'}
@@ -165,22 +194,8 @@ export function mountProducts(container) {
                 event.preventDefault();
                 const data = new FormData(event.currentTarget);
                 const category = numberId(data.get('category'));
-                const sellerRaw = String(data.get('seller') || '').trim();
-                const seller = numberId(sellerRaw);
-                if (sellerRaw && !seller) {
-                    event.currentTarget.elements.seller.setCustomValidity('Podaj dodatnie ID sprzedawcy.');
-                    event.currentTarget.reportValidity();
-                    event.currentTarget.elements.seller.setCustomValidity('');
-                    return;
-                }
-                if (category && seller) {
-                    const field = event.currentTarget.elements.seller;
-                    field.setCustomValidity("Wybierz kategorię lub sprzedawcę, nie oba filtry jednocześnie.");
-                    event.currentTarget.reportValidity();
-                    field.setCustomValidity("");
-                    return;
-                }
-                location.hash = catalogueHash({ category, seller });
+                const name = String(data.get('name') || '').trim();
+                location.hash = catalogueHash({ category, name });
                 if (location.hash === catalogueHash(route)) render();
             });
         } catch (error) {

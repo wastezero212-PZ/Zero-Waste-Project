@@ -40,6 +40,47 @@ const money = new Intl.NumberFormat("pl-PL", {
     currency: "PLN"
 });
 
+const sellerNames = new Map();
+
+async function getSellerName(sellerId) {
+    if (sellerNames.has(sellerId)) return sellerNames.get(sellerId);
+
+    try {
+        const response = await fetch(`/api/users/${sellerId}`);
+        if (!response.ok) return null;
+
+        const user = await response.json();
+        const name = [user.firstName, user.lastName].filter(Boolean).join(" ");
+
+        if (name) sellerNames.set(sellerId, name);
+        return name || null;
+    } catch {
+        return null;
+    }
+}
+
+function createOrderItemRow(item) {
+    const row = document.createElement("li");
+
+    if (item.productId != null) {
+        const link = document.createElement("a");
+        link.className = "product-link";
+        link.href = `#product/${item.productId}`;
+        link.textContent = item.productTitle || "Produkt bez nazwy";
+        row.append(link);
+    } else {
+        row.append("Produkt niedostępny");
+    }
+
+    row.append(` — Ilość: ${item.quantity}`);
+
+    if (item.priceTotal != null) {
+        row.append(` — ${money.format(Number(item.priceTotal))}`);
+    }
+
+    return row;
+}
+
 function renderSignedOutState(container) {
     const section = document.createElement("section");
     section.className = "orders-view orders-guest";
@@ -107,6 +148,12 @@ export function mountOrders(container) {
             section.append(heading);
 
             const orders = result.content || [];
+            const sellerIds = [...new Set(orders.map((order) => order.sellerId))];
+            const names = new Map(await Promise.all(
+                sellerIds.map(async (id) => [id, await getSellerName(id)])
+            ));
+
+            if (!active) return;
 
             if (orders.length === 0) {
                 const empty = document.createElement("p");
@@ -127,7 +174,7 @@ export function mountOrders(container) {
                     : "Data niedostępna";
 
                 const seller = document.createElement("p");
-                seller.textContent = `Sprzedawca #${order.sellerId}`;
+                seller.textContent = `Sprzedawca: ${names.get(order.sellerId) || "brak danych"}`;
 
                 const itemsHeading = document.createElement("h4");
                 itemsHeading.textContent = "Zakupione produkty";
@@ -135,12 +182,7 @@ export function mountOrders(container) {
                 const itemsList = document.createElement("ul");
 
                 for (const item of order.items || []) {
-                    const row = document.createElement("li");
-
-                    row.textContent =
-                        `Pozycja #${item.id} — Ilość: ${item.quantity}`;
-
-                    itemsList.append(row);
+                    itemsList.append(createOrderItemRow(item));
                 }
 
                 const total = document.createElement("p");
