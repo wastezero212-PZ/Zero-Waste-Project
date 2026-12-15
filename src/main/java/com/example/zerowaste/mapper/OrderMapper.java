@@ -40,6 +40,10 @@ public interface OrderMapper {
         return item;
     }
 
+    @Mapping(target = "productId", source = "product.id")
+    @Mapping(target = "productTitle", source = "product.title")
+    @Mapping(target = "priceTotal", source = "totalPrice")
+    @Mapping(target = "sellerId", source = "product.seller.id")
     OrderItemDto toOrderItemDto(OrderItem orderItem);
 
     @Mapping(target = "orderId", source = "id")

@@ -9,6 +9,7 @@ import lombok.Setter;
 public class OrderItemDto {
     private Long id;
     private Long productId;
+    private String productTitle;
     private Long quantity;
     private BigDecimal priceTotal;
     private Long sellerId;
