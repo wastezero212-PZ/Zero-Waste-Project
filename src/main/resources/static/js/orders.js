@@ -1,5 +1,6 @@
 
 import { getAuthToken } from "./auth.js";
+import { getOrderPayment, payForOrder } from "./payments.js";
 
 export async function getMyOrders(page = 0, size = 10) {
     const token = getAuthToken();
@@ -39,6 +40,60 @@ const money = new Intl.NumberFormat("pl-PL", {
     style: "currency",
     currency: "PLN"
 });
+
+/** Show per-order payment status and allow retries without creating another order. */
+async function mountOrderPayment(container, orderId, isActive) {
+    if (!isActive() || !container.isConnected) return;
+    container.textContent = "Sprawdzanie statusu płatności…";
+
+    function setStatus(payment, error = null) {
+        if (!isActive() || !container.isConnected) return;
+        container.replaceChildren();
+        const status = document.createElement("span");
+        status.className = "order-payment-status";
+        const succeeded = payment?.status === "SUCCESS";
+        const failed = payment?.status === "FAILED";
+        status.dataset.state = succeeded ? "success" : failed ? "error" : "pending";
+        status.textContent = succeeded
+            ? "Opłacone (testowo)"
+            : failed ? "Płatność testowa nieudana"
+                : payment?.status === "PENDING" ? "Płatność oczekuje"
+                    : !error ? "Nieopłacone" : "Nieznany status płatności";
+        container.append(status);
+
+        if (error) {
+            const problem = document.createElement("p");
+            problem.className = "order-payment-error";
+            problem.setAttribute("role", "alert");
+            problem.textContent = error.message || "Nie można sprawdzić płatności.";
+            container.append(problem);
+        }
+
+        if (succeeded) return;
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "checkout-secondary-button";
+        button.textContent = error ? "Sprawdź ponownie" : "Zapłać testowo";
+        button.addEventListener("click", async () => {
+            button.disabled = true;
+            button.textContent = error ? "Sprawdzanie…" : "Przetwarzanie…";
+            try {
+                const next = error ? await getOrderPayment(orderId) : await payForOrder(orderId);
+                setStatus(next);
+            } catch (problem) {
+                setStatus(null, problem);
+            }
+        });
+        container.append(button);
+    }
+
+    try {
+        setStatus(await getOrderPayment(orderId));
+    } catch (error) {
+        setStatus(null, error);
+    }
+}
 
 function renderSignedOutState(container) {
     const section = document.createElement("section");
@@ -114,6 +169,7 @@ export function mountOrders(container) {
                 section.append(empty);
             }
 
+            const paymentViews = [];
             for (const order of orders) {
                 const card = document.createElement("article");
                 card.className = "order-card";
@@ -148,15 +204,21 @@ export function mountOrders(container) {
                 total.textContent =
                     `Łącznie: ${money.format(Number(order.totalPrice))}`;
 
+                const payment = document.createElement("div");
+                payment.className = "order-payment";
+                payment.setAttribute("aria-live", "polite");
+
                 card.append(
                     title,
                     date,
                     seller,
                     itemsHeading,
                     itemsList,
-                    total
+                    total,
+                    payment
                 );
 
+                paymentViews.push({ container: payment, orderId: order.id });
                 section.append(card);
             }
 
@@ -197,6 +259,9 @@ export function mountOrders(container) {
             }
 
             container.replaceChildren(section);
+            for (const view of paymentViews) {
+                mountOrderPayment(view.container, view.orderId, () => active);
+            }
         } catch (error) {
             if (!active) return;
 
